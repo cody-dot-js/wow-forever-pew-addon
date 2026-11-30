@@ -16,8 +16,15 @@ Fake.realPrint = print
 
 -- Macro conditions ------------------------------------------------------
 
+--- The unit with a unit name. During a camera turn the cursor is hidden, and
+--- the game has no unit below it.
+local function Unit(name)
+  if name == "mouseover" and Fake.mouselook then return nil end
+  return Fake.units[name]
+end
+
 local function Check(cond, unit)
-  local u = Fake.units[unit]
+  local u = Unit(unit)
   if cond == "nomod" then return not Fake.shift end
   if cond == "mod:shift" then return Fake.shift end
   if cond == "harm" then return u ~= nil and u.harm end
@@ -75,7 +82,7 @@ local function RunMacro(text)
     if command == "stopmacro" then
       if value then return end
     elseif command == "target" then
-      if value then Fake.units.target = Fake.units[unit] end
+      if value then Fake.units.target = Unit(unit) end
     elseif command == "cast" then
       if value then Cast(value) end
     else
@@ -148,6 +155,7 @@ function Fake.Install(options)
   Fake.wandIsChannel = options.wandIsChannel or false
   Fake.shift, Fake.combat, Fake.secure = false, false, false
   Fake.rightDown, Fake.held = false, nil
+  Fake.cursorX, Fake.cursorY = 500, 300 -- the cursor, in screen pixels
   Fake.shooting = nil         -- the unit the wand fires at
   Fake.mouselook = false      -- the camera turns with the mouse
   Fake.defaultClicks = 0      -- right-clicks that the game handled itself
@@ -172,6 +180,7 @@ function Fake.Install(options)
       assert(name == "RightButton")
       return Fake.rightDown
     end,
+    GetCursorPosition = function() return Fake.cursorX, Fake.cursorY end,
     MouselookStart = function() Fake.mouselook = true end,
     MouselookStop = function() Fake.mouselook = false end,
     C_Spell = { GetSpellName = function(id)
@@ -269,7 +278,10 @@ end
 
 local function Click(button, mouseButton, down)
   if not Registered(button, down and "AnyDown" or "AnyUp") then return end
-  if button.attributes.type == "macro" and down == (button.attributes.useOnKeyDown == true) then
+  -- With no value, a game setting decides if the press or the release acts.
+  local onPress = button.attributes.useOnKeyDown
+  assert(onPress ~= nil, "useOnKeyDown is not set")
+  if button.attributes.type == "macro" and down == onPress then
     RunMacro(button.attributes.macrotext)
   end
   if button.scripts.PostClick then button.scripts.PostClick(button, mouseButton, down) end
@@ -295,6 +307,15 @@ function Fake.RightUp(lost)
   local binding = Fake.held
   Fake.held = nil
   if binding and not lost then Click(Fake.named[binding.button], binding.mouseButton, false) end
+end
+
+--- Moves the mouse by (dx, dy) pixels, then runs one frame. During a camera
+--- turn the camera turns and the cursor stays in its place.
+function Fake.Move(dx, dy)
+  if not Fake.mouselook then
+    Fake.cursorX, Fake.cursorY = Fake.cursorX + dx, Fake.cursorY + dy
+  end
+  Fake.Frame()
 end
 
 --- Types a slash command, such as "/pew off".

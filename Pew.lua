@@ -2,8 +2,9 @@
 --
 -- The game does all the work in combat. A state driver binds the right mouse
 -- button to a secure button only while the cursor is on a living enemy and a
--- wand is equipped. The button runs one macro: target, then Shoot. This file
--- runs Lua only at login, on a slash command, and while that button is held.
+-- wand is equipped. The button runs one macro on the release: target, then
+-- Shoot. This file runs Lua only at login, on a slash command, and while that
+-- button is held.
 
 local _, ns = ...
 local Core = ns.Core
@@ -13,7 +14,9 @@ local wands, macro
 
 local button = CreateFrame("Button", "PewButton", UIParent, "SecureActionButtonTemplate")
 button:RegisterForClicks("AnyDown", "AnyUp")
-button:SetAttribute("useOnKeyDown", true) -- fire on the press, while the cursor is still on the enemy
+-- Fire on the release. Only then is it known if the press was a click or the
+-- start of a camera turn. False, not nil: nil lets a game setting decide.
+button:SetAttribute("useOnKeyDown", false)
 button:SetAttribute("type", "macro")
 
 local controller = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate")
@@ -27,22 +30,34 @@ controller:SetAttribute("_onstate-pew", [[
 local watch = CreateFrame("Frame")
 
 -- The binding takes the right-click from the game, so the camera turn of a
--- held right button is done here. The OnUpdate script exists only while the
--- button is held. It stops the camera turn if the game does not send the
--- release, which can occur when the binding goes away during the hold.
+-- held right button is done here. It starts when the cursor moves away from
+-- the place of the press. During a camera turn the game has no unit below the
+-- cursor, so the macro on the release does nothing: a camera turn that starts
+-- on an enemy does not fire the wand. A press with no move is a click.
+--
+-- The OnUpdate script exists only while the button is held. It also stops the
+-- camera turn if the game does not send the release, which can occur when the
+-- binding goes away during the hold.
+local pressX, pressY -- the cursor at the press, or nil after the camera turn started
+
 local function StopLook()
   watch:SetScript("OnUpdate", nil)
   MouselookStop()
 end
 
-local function WatchRelease()
-  if not IsMouseButtonDown("RightButton") then StopLook() end
+local function WatchHold()
+  if not IsMouseButtonDown("RightButton") then
+    StopLook()
+  elseif pressX and Core.Dragged(pressX, pressY, GetCursorPosition()) then
+    pressX = nil
+    MouselookStart()
+  end
 end
 
 button:SetScript("PostClick", function(_, _, down)
   if down then
-    watch:SetScript("OnUpdate", WatchRelease)
-    MouselookStart()
+    pressX, pressY = GetCursorPosition()
+    watch:SetScript("OnUpdate", WatchHold)
   else
     StopLook()
   end

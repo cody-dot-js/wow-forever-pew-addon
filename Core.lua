@@ -17,6 +17,8 @@ Core.WEAPON, Core.WAND = 2, 19 -- the item class and subclass of a wand
 
 Core.HELP = "Commands: /pew on, /pew shift, /pew off"
 
+local DRAG = 5 -- a press that moves the cursor this many pixels is a camera turn, not a click
+
 -- For each mode that fires: the modifier condition and the key to bind.
 local KEYS = {
   right = { "nomod", "BUTTON2" },
@@ -51,9 +53,17 @@ function Core.Driver(mode, wands)
   return ("[%s,@mouseover,harm,nodead,worn:%s] %s; off"):format(key[1], wands, key[2])
 end
 
+--- True if the cursor moved far enough from the place of the press, (x0, y0),
+--- for the press to be a camera turn.
+function Core.Dragged(x0, y0, x, y)
+  local dx, dy = x - x0, y - y0
+  return dx * dx + dy * dy >= DRAG * DRAG
+end
+
 --- The macro of the shoot button. `shoot` is the client's name of Shoot.
---- Line 1 stops a click that arrives after the cursor left the enemy, so it
---- cannot fire at the old target. `!` and `nochanneling` each keep a second
+--- Line 1 stops a click with no living enemy below the cursor, so it cannot
+--- fire at the old target. That is the case after the cursor left the enemy,
+--- and during a camera turn, when the game has no unit below the cursor. `!` and `nochanneling` each keep a second
 --- click from stopping the wand: the client decides which one applies.
 function Core.Macro(shoot)
   return "/stopmacro [@mouseover,noharm][@mouseover,dead]\n"

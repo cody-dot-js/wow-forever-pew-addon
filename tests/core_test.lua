@@ -26,6 +26,13 @@ eq(Core.Driver("shift", "Wands"), "[mod:shift,@mouseover,harm,nodead,worn:Wands]
 eq(Core.Driver("right", "Zauberstäbe"), "[nomod,@mouseover,harm,nodead,worn:Zauberstäbe] BUTTON2; off", "driver in German")
 eq(Core.Driver("off", "Wands"), "off", "driver for off")
 
+-- A press is a camera turn after the cursor moves 5 pixels, in any direction.
+eq(Core.Dragged(100, 100, 100, 100), false, "no move")
+eq(Core.Dragged(100, 100, 103, 103), false, "a move of 4.2 pixels")
+eq(Core.Dragged(100, 100, 105, 100), true, "a move of 5 pixels to the right")
+eq(Core.Dragged(100, 100, 100, 95), true, "a move of 5 pixels down")
+eq(Core.Dragged(100, 100, 96, 97), true, "a move of 5 pixels on a diagonal")
+
 -- The macro uses the client's spell name, and fits the 255 character limit
 -- of a macro, with the longest spell name the limit allows for.
 eq(Core.Macro("Shoot"),

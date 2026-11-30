@@ -2,7 +2,7 @@
 ## Title: Pew
 ## Notes: Right-click an enemy to target it and fire your wand. The camera, loot, and NPC clicks work as usual. Type /pew for the options.
 ## Author: Cody
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: PewDB
 
 Core.lua
